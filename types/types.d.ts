@@ -787,7 +787,7 @@ declare class Dom<T extends HTMLElement = HTMLElement> implements ArrayLike<T> {
     width(set: number | string): this;
 }
 
-type HttpMethod = 'get' | 'GET' | 'post' | 'POST' | 'put' | 'PUT' | 'delete' | 'DELETE';
+type HttpMethod = 'get' | 'GET' | 'query' | 'QUERY' | 'post' | 'POST' | 'put' | 'PUT' | 'delete' | 'DELETE';
 type AjaxComplete = (xhr: XMLHttpRequest, status: string) => void;
 type AjaxError = (xhr: XMLHttpRequest, errorState: string, status: string) => void;
 type AjaxSuccess = (json: any) => void;
