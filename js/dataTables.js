@@ -1719,6 +1719,14 @@ function add(el, nameFull, handler, selector, one) {
         setEventProp(event, 'currentTarget', callScope);
         setEventProp(event, 'delegateTarget', el);
         setEventProp(event, 'relatedTarget', event.relatedTarget);
+        event._originalStopPropagation = event.stopPropagation;
+        event.stopPropagation = () => {
+            event._propagationStopper = callScope;
+            event._originalStopPropagation();
+        };
+        if (event._propagationStopper && event._propagationStopper !== callScope) {
+            return;
+        }
         // If it was triggered, extra data can be passed through using the
         // arguments passed to trigger.
         let retVal = handler.apply(callScope, [event, ...(event._args || [])]);
