@@ -5795,7 +5795,9 @@ function ajaxDataSrcParam(settings, param, json) {
 let __filter_div;
 let __filter_div_textContent;
 function createFilterDiv() {
-    __filter_div = Dom.c('div').get(0);
+    __filter_div = document.implementation
+        .createHTMLDocument('')
+        .createElement('div');
     __filter_div_textContent = __filter_div.textContent !== undefined;
 }
 /**
