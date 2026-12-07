@@ -5572,6 +5572,8 @@ function buildAjax(settings, data, fn) {
                     log(settings, 0, 'Ajax error', 7);
                 }
             }
+            // Can't draw if we are in this error handler, so we clear the flag.
+            settings.doingDraw = false;
             processingDisplay(settings, false);
         }
     };
