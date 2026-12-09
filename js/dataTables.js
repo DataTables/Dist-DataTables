@@ -1225,7 +1225,7 @@ function get$1(dataPoint) {
         // Build an object of get functions, and wrap them in a single call
         let o = {};
         each(dataPoint, function (key, val) {
-            if (val) {
+            if (val || val === 0) {
                 o[key] = get$1(val);
             }
         });
