@@ -1677,7 +1677,9 @@ function add(el, nameFull, handler, selector, one) {
     }
     // Special handling for the "ready" event - it will trigger when the content
     // is ready, but also if it is already ready, when added.
-    if (el === doc && eventName === 'DOMContentLoaded' && nameFull.includes('ready')) {
+    if (el === doc &&
+        eventName === 'DOMContentLoaded' &&
+        nameFull.includes('ready')) {
         if (doc.readyState === 'complete') {
             handler(new Event('DOMContentLoaded'));
             return;
@@ -1719,12 +1721,15 @@ function add(el, nameFull, handler, selector, one) {
         setEventProp(event, 'currentTarget', callScope);
         setEventProp(event, 'delegateTarget', el);
         setEventProp(event, 'relatedTarget', event.relatedTarget);
-        event._originalStopPropagation = event.stopPropagation;
-        event.stopPropagation = () => {
-            event._propagationStopper = callScope;
-            event._originalStopPropagation();
-        };
-        if (event._propagationStopper && event._propagationStopper !== callScope) {
+        if (!event._originalStopPropagation) {
+            event._originalStopPropagation = event.stopPropagation;
+            event.stopPropagation = () => {
+                event._propagationStopper = callScope;
+                event._originalStopPropagation();
+            };
+        }
+        if (event._propagationStopper &&
+            event._propagationStopper !== callScope) {
             return;
         }
         // If it was triggered, extra data can be passed through using the
