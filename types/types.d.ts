@@ -1,4 +1,4 @@
-/*! DataTables 3.1.7
+/*! DataTables 3.1.8
  * Copyright (c) SpryMedia Ltd - datatables.net/license
  */
 

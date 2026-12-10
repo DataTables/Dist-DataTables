@@ -1,4 +1,4 @@
-/*! DataTables 3.1.7
+/*! DataTables 3.1.8
  * Copyright (c) SpryMedia Ltd - datatables.net/license
  */
 
@@ -8856,7 +8856,7 @@ const ext = {
      * Software version
      *  @type string
      */
-    version: '3.1.7'
+    version: '3.1.8'
 };
 //
 // Backwards compatibility. Alias to pre 1.10 Hungarian notation counter parts
