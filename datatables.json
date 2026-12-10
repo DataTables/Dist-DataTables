@@ -10,6 +10,6 @@
         "types/types.d.ts"
     ],
     "src-repo": "http://github.com/DataTables/DataTablesSrc",
-    "last-tag": "3.1.7",
+    "last-tag": "3.1.8",
     "last-sync": "f5a5380633fd529789be9eaa7219f7069affd284"
 }
