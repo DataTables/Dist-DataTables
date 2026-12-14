@@ -9061,6 +9061,9 @@ const Api = function (context, data) {
         return new Api(context, data);
     }
     this.context = toContextArray(context);
+    // Rows, columns and opts selected by this instance. Not on the prototype,
+    // where all instances would share (and overwrite) the same object
+    this.selector = { rows: undefined, cols: undefined, opts: undefined };
     // Initial data
     arrayApply(this, data);
     // Add properties which will still execute in this scope
@@ -9188,12 +9191,6 @@ util.object.assign(Api.prototype, {
     reduce: __arrayProto.reduce,
     reduceRight: __arrayProto.reduceRight,
     reverse: __arrayProto.reverse,
-    // Object with rows, columns and opts
-    selector: {
-        rows: undefined,
-        cols: undefined,
-        opts: undefined
-    },
     shift: __arrayProto.shift,
     slice() {
         return this.inst(this.context, this);
@@ -9307,6 +9304,7 @@ function createApiClass(name) {
     let newClass = function (context, data) {
         // Same as the main API constructor
         this.context = toContextArray(context);
+        this.selector = { rows: undefined, cols: undefined, opts: undefined };
         arrayApply(this, data);
         // Extend the API with properties that execute in this scope, both for
         // this level and for the top level to allow looped chaining
