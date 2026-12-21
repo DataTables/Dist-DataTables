@@ -3085,6 +3085,130 @@ function stringArrays(name) {
     return names;
 }
 
+const store = {
+    autoRender: {},
+    className: {},
+    detect: [],
+    render: {},
+    search: {},
+    order: {}
+};
+// Common function to remove new lines, strip HTML and diacritic control
+function filterString(stripHtml, normalize) {
+    return function (str) {
+        if (util.is.empty(str) || typeof str !== 'string') {
+            return str;
+        }
+        str = str.replace(util.regex.reNewLines, ' ');
+        if (stripHtml) {
+            str = util.stripHtml(str);
+        }
+        {
+            str = util.diacritics(str, false);
+        }
+        return str;
+    };
+}
+function register$2(name, prop, val) {
+    if (!prop) {
+        return {
+            autoRender: store.autoRender[name],
+            className: store.className[name],
+            detect: store.detect.find(d => d.name === name),
+            order: {
+                pre: store.order[name + '-pre'],
+                asc: store.order[name + '-asc'],
+                desc: store.order[name + '-desc']
+            },
+            render: store.render[name],
+            search: store.search[name]
+        };
+    }
+    var setProp = function (prop2, propVal) {
+        store[prop2][name] = propVal;
+    };
+    var setDetect = function (detect) {
+        let detectVal;
+        if (typeof detect === 'function') {
+            detectVal = {
+                allOf: detect,
+                name: name,
+                priority: 100
+            };
+        }
+        else {
+            detectVal = Object.assign({ name: name, priority: 100 }, detect);
+        }
+        var idx = store.detect.findIndex(item => item.name === name);
+        if (idx === -1) {
+            store.detect.unshift(detectVal);
+        }
+        else {
+            store.detect.splice(idx, 1, detectVal);
+        }
+        // Sort based on the priority for the new data
+        store.detect.sort((a, b) => {
+            let priA = a.priority || 100;
+            let priB = b.priority || 100;
+            return priB - priA;
+        });
+    };
+    var setOrder = function (obj) {
+        store.order[name + '-pre'] = obj.pre; // can be undefined
+        store.order[name + '-asc'] = obj.asc; // can be undefined
+        store.order[name + '-desc'] = obj.desc; // can be undefined
+    };
+    // prop is optional
+    if (val === undefined) {
+        val = prop;
+        prop = undefined;
+    }
+    if (prop === 'autoRender') {
+        setProp('autoRender', val);
+    }
+    else if (prop === 'className') {
+        setProp('className', val);
+    }
+    else if (prop === 'detect') {
+        setDetect(val);
+    }
+    else if (prop === 'order') {
+        setOrder(val);
+    }
+    else if (prop === 'render') {
+        setProp('render', val);
+    }
+    else if (prop === 'search') {
+        setProp('search', val);
+    }
+    else if (!prop) {
+        if (val.autoRender) {
+            setProp('autoRender', val.autoRender);
+        }
+        if (val.className) {
+            setProp('className', val.className);
+        }
+        if (val.detect !== undefined) {
+            setDetect(val.detect);
+        }
+        if (val.order) {
+            setOrder(val.order);
+        }
+        if (val.render !== undefined) {
+            setProp('render', val.render);
+        }
+        if (val.search !== undefined) {
+            setProp('search', val.search);
+        }
+    }
+}
+// Get a list of types
+function types() {
+    return store.detect.map(function (detect) {
+        return detect.name;
+    });
+}
+
 const features = {};
 const legacy = [];
 /**
@@ -3095,7 +3219,7 @@ const legacy = [];
  * the feature being added.
  * @param legacyChar
  */
-function register$2(name, cb, legacyChar = '') {
+function register$1(name, cb, legacyChar = '') {
     features[name] = cb;
     if (legacyChar) {
         legacy.push({
@@ -5483,8 +5607,11 @@ function initComplete(settings) {
     var args = [settings, settings.json];
     settings.initDone = true;
     // If the footer element is empty after initialisation, then remove it
+    // unless scrolling is enabled, for reselection of the table
     let tfoot = Dom.s(settings.tfoot);
-    if (tfoot.children().count() === 0) {
+    if (tfoot.children().count() === 0 &&
+        !settings.scroll.y &&
+        !settings.scroll.x) {
         tfoot.remove();
     }
     // Table is fully set up and we have data, so calculate the
@@ -6972,350 +7099,52 @@ function escapeObject(obj) {
     return obj;
 }
 
-const store = {
-    className: {},
-    detect: [],
-    render: {},
-    search: {},
-    order: {}
-};
-// Common function to remove new lines, strip HTML and diacritic control
-function _filterString(stripHtml, normalize) {
-    return function (str) {
-        if (util.is.empty(str) || typeof str !== 'string') {
-            return str;
-        }
-        str = str.replace(util.regex.reNewLines, ' ');
-        if (stripHtml) {
-            str = util.stripHtml(str);
-        }
-        {
-            str = util.diacritics(str, false);
-        }
-        return str;
-    };
+function isTruthy(d) {
+    return d === true || d === 't' || d === 'true' || d === '1' || d === 1
+        ? true
+        : false;
 }
-function __numericReplace(d, decimalPlace, re1, re2) {
-    if (d !== 0 && (!d || d === '-')) {
-        return -Infinity;
-    }
-    if (typeof d === 'number' || typeof d === 'bigint') {
-        return d;
-    }
-    // If a decimal place other than `.` is used, it needs to be given to the
-    // function so we can detect it and replace with a `.` which is the only
-    // decimal place JavaScript recognises - it is not locale aware.
-    if (decimalPlace) {
-        d = util.conv.numToDecimal(d, decimalPlace);
-    }
-    if (typeof d === 'string') {
-        if (re1) {
-            d = d.replace(re1, '');
-        }
-        if (re2) {
-            d = d.replace(re2, '');
-        }
-    }
-    return d * 1;
+function isFalsy(d) {
+    return d === false || d === 'f' || d === 'false' || d === '0'
+        ? true
+        : false;
 }
-function register$1(name, prop, val) {
-    if (!prop) {
-        return {
-            className: store.className[name],
-            detect: store.detect.find(function (fn) {
-                return fn._name === name;
-            }),
-            order: {
-                pre: store.order[name + '-pre'],
-                asc: store.order[name + '-asc'],
-                desc: store.order[name + '-desc']
-            },
-            render: store.render[name],
-            search: store.search[name]
-        };
-    }
-    var setProp = function (prop2, propVal) {
-        store[prop2][name] = propVal;
-    };
-    var setDetect = function (detect) {
-        // `detect` can be a function or an object - we set a name
-        // property for either - that is used for the detection
-        Object.defineProperty(detect, '_name', { value: name });
-        var idx = store.detect.findIndex(function (item) {
-            return item._name === name;
-        });
-        if (idx === -1) {
-            store.detect.unshift(detect);
-        }
-        else {
-            store.detect.splice(idx, 1, detect);
-        }
-    };
-    var setOrder = function (obj) {
-        store.order[name + '-pre'] = obj.pre; // can be undefined
-        store.order[name + '-asc'] = obj.asc; // can be undefined
-        store.order[name + '-desc'] = obj.desc; // can be undefined
-    };
-    // prop is optional
-    if (val === undefined) {
-        val = prop;
-        prop = undefined;
-    }
-    if (prop === 'className') {
-        setProp('className', val);
-    }
-    else if (prop === 'detect') {
-        setDetect(val);
-    }
-    else if (prop === 'order') {
-        setOrder(val);
-    }
-    else if (prop === 'render') {
-        setProp('render', val);
-    }
-    else if (prop === 'search') {
-        setProp('search', val);
-    }
-    else if (!prop) {
-        if (val.className) {
-            setProp('className', val.className);
-        }
-        if (val.detect !== undefined) {
-            setDetect(val.detect);
-        }
-        if (val.order) {
-            setOrder(val.order);
-        }
-        if (val.render !== undefined) {
-            setProp('render', val.render);
-        }
-        if (val.search !== undefined) {
-            setProp('search', val.search);
-        }
-    }
-}
-// Get a list of types
-function types() {
-    return store.detect.map(function (detect) {
-        return detect._name;
-    });
-}
-var __diacriticSort = function (a, b) {
-    a = a !== null && a !== undefined ? a.toString().toLowerCase() : '';
-    b = b !== null && b !== undefined ? b.toString().toLowerCase() : '';
-    // Checked for `navigator.languages` support in `oneOf` so this code can't execute in old
-    // Safari and thus can disable this check
-    // eslint-disable-next-line compat/compat
-    return a.localeCompare(b, navigator.languages[0] || navigator.language, {
-        numeric: true,
-        ignorePunctuation: true
-    });
-};
-var __diacriticHtmlSort = function (a, b) {
-    a = util.stripHtml(a);
-    b = util.stripHtml(b);
-    return __diacriticSort(a, b);
-};
-//
-// Built in data types
-//
-register$1('string', {
-    detect: function () {
-        return 'string';
-    },
-    order: {
-        pre: function (a) {
-            // This is a little complex, but faster than always calling toString,
-            // http://jsperf.com/tostring-v-check
-            return util.is.empty(a) && typeof a !== 'boolean'
-                ? ''
-                : typeof a === 'string'
-                    ? a.toLowerCase()
-                    : !a.toString
-                        ? ''
-                        : a.toString();
-        }
-    },
-    search: _filterString(false)
-});
-register$1('string-utf8', {
-    detect: {
-        allOf: function () {
-            return true;
-        },
-        oneOf: function (d) {
-            // At least one data point must contain a non-ASCII character
-            // This line will also check if navigator.languages is supported or not. If not (Safari 10.0-)
-            // this data type won't be supported.
-            // eslint-disable-next-line compat/compat
-            return (!util.is.empty(d) &&
-                navigator.languages &&
-                typeof d === 'string' &&
-                !!d.match(/[^\x00-\x7F]/));
-        }
-    },
-    order: {
-        asc: __diacriticSort,
-        desc: function (a, b) {
-            return __diacriticSort(a, b) * -1;
-        }
-    },
-    search: _filterString(false)
-});
-register$1('html', {
-    detect: {
-        allOf: function (d) {
-            return (util.is.empty(d) ||
-                (typeof d === 'string' && d.indexOf('<') !== -1));
-        },
-        oneOf: function (d) {
-            // At least one data point must contain a `<`
-            return (!util.is.empty(d) &&
-                typeof d === 'string' &&
-                d.indexOf('<') !== -1);
-        }
-    },
-    order: {
-        pre: function (a) {
-            return util.is.empty(a)
-                ? ''
-                : a.replace
-                    ? util.stripHtml(a).trim().toLowerCase()
-                    : a + '';
-        }
-    },
-    search: _filterString(true)
-});
-register$1('html-utf8', {
-    detect: {
-        allOf: function (d) {
-            return (util.is.empty(d) ||
-                (typeof d === 'string' && d.indexOf('<') !== -1));
-        },
-        oneOf: function (d) {
-            // At least one data point must contain a `<` and a non-ASCII character
-            // eslint-disable-next-line compat/compat
-            return (navigator.languages &&
-                !util.is.empty(d) &&
-                typeof d === 'string' &&
-                d.indexOf('<') !== -1 &&
-                typeof d === 'string' &&
-                !!d.match(/[^\x00-\x7F]/));
-        }
-    },
-    order: {
-        asc: __diacriticHtmlSort,
-        desc: function (a, b) {
-            return __diacriticHtmlSort(a, b) * -1;
-        }
-    },
-    search: _filterString(true)
-});
-register$1('date', {
-    className: 'dt-type-date',
-    detect: {
-        allOf: function (d) {
-            // V8 tries _very_ hard to make a string passed into `Date.parse()`
-            // valid, so we need to use a regex to restrict date formats. Use a
-            // plug-in for anything other than ISO8601 style strings
-            if (d && !(d instanceof Date) && !util.regex.reDate.test(d)) {
-                return null;
+function booleanRender(t = '\u2713', f = '\u2717', n = '') {
+    return (data, type) => {
+        if (type === 'display' || type === 'filter') {
+            if (isTruthy(data)) {
+                return t;
             }
-            var parsed = Date.parse(d);
-            return (parsed !== null && !isNaN(parsed)) || util.is.empty(d);
-        },
-        oneOf: function (d) {
-            // At least one entry must be a date or a string with a date
-            return (d instanceof Date ||
-                (typeof d === 'string' && util.regex.reDate.test(d)));
+            else if (isFalsy(data)) {
+                return f;
+            }
+            return n;
         }
-    },
-    order: {
-        pre: function (d) {
-            var ts = Date.parse(d);
-            return isNaN(ts) ? -Infinity : ts;
-        }
-    }
-});
-register$1('html-num-fmt', {
-    className: 'dt-type-numeric',
+        return data;
+    };
+}
+register$2('bool', {
+    autoRender: booleanRender(),
+    className: 'dt-type-boolean',
     detect: {
         allOf: function (d, settings) {
-            var decimal = settings.language.decimal;
-            return util.is.htmlNum(d, decimal, true, true);
+            return isTruthy(d) || isFalsy(d) || d === '' || d === null
+                ? true
+                : null;
         },
-        oneOf: function (d, settings) {
-            // At least one data point must contain a numeric value
-            var decimal = settings.language.decimal;
-            return util.is.htmlNum(d, decimal, true, false);
-        }
+        priority: 40
     },
     order: {
-        pre: function (d, s) {
-            var dp = s.language.decimal;
-            return __numericReplace(d, dp, util.regex.reHtml, util.regex.reFormattedNumeric);
-        }
-    },
-    search: _filterString(true)
-});
-register$1('html-num', {
-    className: 'dt-type-numeric',
-    detect: {
-        allOf: function (d, settings) {
-            var decimal = settings.language.decimal;
-            return util.is.htmlNum(d, decimal, false, true);
-        },
-        oneOf: function (d, settings) {
-            // At least one data point must contain a numeric value
-            var decimal = settings.language.decimal;
-            return util.is.htmlNum(d, decimal, false, false);
-        }
-    },
-    order: {
-        pre: function (d, s) {
-            var dp = s.language.decimal;
-            return __numericReplace(d, dp, util.regex.reHtml);
-        }
-    },
-    search: _filterString(true)
-});
-register$1('num-fmt', {
-    className: 'dt-type-numeric',
-    detect: {
-        allOf: function (d, settings) {
-            var decimal = settings.language.decimal;
-            return util.is.num(d, decimal, true, true);
-        },
-        oneOf: function (d, settings) {
-            // At least one data point must contain a numeric value
-            var decimal = settings.language.decimal;
-            return util.is.num(d, decimal, true, false);
-        }
-    },
-    order: {
-        pre: function (d, s) {
-            var dp = s.language.decimal;
-            return __numericReplace(d, dp, util.regex.reFormattedNumeric);
-        }
-    }
-});
-register$1('num', {
-    className: 'dt-type-numeric',
-    detect: {
-        allOf: function (d, settings) {
-            var decimal = settings.language.decimal;
-            return util.is.num(d, decimal, false, true);
-        },
-        oneOf: function (d, settings) {
-            // At least one data point must contain a numeric value
-            var decimal = settings.language.decimal;
-            return util.is.num(d, decimal, false, false);
-        }
-    },
-    order: {
-        pre: function (d, s) {
-            var dp = s.language.decimal;
-            return __numericReplace(d, dp);
+        pre: d => {
+            if (d === null || d === '') {
+                return 2;
+            }
+            else if (isTruthy(d)) {
+                // true is given as 0 in the sorting order to have true values
+                // at the top when asc ordering
+                return 0;
+            }
+            return 1;
         }
     }
 });
@@ -7407,11 +7236,14 @@ function __mlHelper(localeString) {
         // to be able to identify date type columns as such, rather than as
         // numbers in extensions. Hence the need for this.
         if (!store.order[typeName + '-pre']) {
-            register$1(typeName, {
-                detect: function (d) {
-                    // The renderer will give the value to type detect as the
-                    // type!
-                    return d === typeName ? typeName : false;
+            register$2(typeName, {
+                detect: {
+                    allOf: function (d) {
+                        // The renderer will give the value to type detect as the
+                        // type!
+                        return d === typeName ? typeName : false;
+                    },
+                    priority: 30
                 },
                 order: {
                     pre: function (d) {
@@ -7483,10 +7315,75 @@ function __mlHelper(localeString) {
         };
     };
 }
+const dateRender = __mlHelper('toLocaleDateString');
+const dateTimeRender = __mlHelper('toLocaleString');
+const timeRender = __mlHelper('toLocaleTimeString');
+/**
+ * Register a date / time format for DataTables to use.
+ *
+ * @param format The date / time format to detect data in. Please refer to the
+ *   Moment.js or Luxon document for the full list of tokens, depending on which
+ *   of the two libraries you are using.
+ * @param locale The locale to pass to Moment.js / Luxon.
+ */
+function datetime(format, locale) {
+    var typeName = 'datetime-' + format;
+    if (!locale) {
+        locale = 'en';
+    }
+    if (!store.order[typeName]) {
+        register$2(typeName, {
+            detect: {
+                allOf: function (d) {
+                    var dt = __mldObj(d, format, locale);
+                    return d === '' || dt ? typeName : false;
+                },
+                priority: 31
+            },
+            order: {
+                pre: function (d) {
+                    return __mldObj(d, format, locale) || 0;
+                }
+            }
+        });
+    }
+    if (!store.className[typeName]) {
+        store.className[typeName] = 'dt-right';
+    }
+}
+register$2('date', {
+    autoRender: dateRender(),
+    className: 'dt-type-date',
+    detect: {
+        allOf: function (d) {
+            // V8 tries _very_ hard to make a string passed into `Date.parse()`
+            // valid, so we need to use a regex to restrict date formats. Use a
+            // plug-in for anything other than ISO8601 style strings
+            if (d && !(d instanceof Date) && !util.regex.reDate.test(d)) {
+                return null;
+            }
+            var parsed = Date.parse(d);
+            return (parsed !== null && !isNaN(parsed)) || util.is.empty(d);
+        },
+        oneOf: function (d) {
+            // At least one entry must be a date or a string with a date
+            return (d instanceof Date ||
+                (typeof d === 'string' && util.regex.reDate.test(d)));
+        },
+        priority: 10
+    },
+    order: {
+        pre: function (d) {
+            var ts = Date.parse(d);
+            return isNaN(ts) ? -Infinity : ts;
+        }
+    }
+});
+
 var __thousands;
 var __decimal;
 function detectIntl() {
-    let win = DataTable.use('win');
+    let win = util.external('win');
     // Based on locale, determine standard number formatting
     // Fallback for legacy browsers is US English
     __thousands = ',';
@@ -7508,103 +7405,299 @@ function detectIntl() {
         }
     }
 }
-/**
- * Register a date / time format for DataTables to use.
- *
- * @param format The date / time format to detect data in. Please refer to the
- *   Moment.js or Luxon document for the full list of tokens, depending on which
- *   of the two libraries you are using.
- * @param locale The locale to pass to Moment.js / Luxon.
- */
-function datetime(format, locale) {
-    var typeName = 'datetime-' + format;
-    if (!locale) {
-        locale = 'en';
+function numericReplace(d, decimalPlace, re1, re2) {
+    if (d !== 0 && (!d || d === '-')) {
+        return -Infinity;
     }
-    if (!store.order[typeName]) {
-        register$1(typeName, {
-            detect: function (d) {
-                var dt = __mldObj(d, format, locale);
-                return d === '' || dt ? typeName : false;
-            },
-            order: {
-                pre: function (d) {
-                    return __mldObj(d, format, locale) || 0;
-                }
-            }
-        });
+    if (typeof d === 'number' || typeof d === 'bigint') {
+        return d;
     }
-    if (!store.className[typeName]) {
-        store.className[typeName] = 'dt-right';
+    // If a decimal place other than `.` is used, it needs to be given to the
+    // function so we can detect it and replace with a `.` which is the only
+    // decimal place JavaScript recognises - it is not locale aware.
+    if (decimalPlace) {
+        d = util.conv.numToDecimal(d, decimalPlace);
     }
+    if (typeof d === 'string') {
+        if (re1) {
+            d = d.replace(re1, '');
+        }
+        if (re2) {
+            d = d.replace(re2, '');
+        }
+    }
+    return d * 1;
 }
+function numberRender(thousands, decimal, precision, prefix, postfix) {
+    if (!__thousands && !__decimal) {
+        detectIntl();
+    }
+    // Auto locale detection
+    if (thousands === null || thousands === undefined) {
+        thousands = __thousands;
+    }
+    if (decimal === null || decimal === undefined) {
+        decimal = __decimal;
+    }
+    return {
+        display: function (d) {
+            if (typeof d !== 'number' && typeof d !== 'string') {
+                return d;
+            }
+            if (d === '' || d === null) {
+                return d;
+            }
+            var flo = typeof d === 'number' ? d : parseFloat(d);
+            var negative = flo < 0 ? '-' : '';
+            var abs = Math.abs(flo);
+            // Scientific notation for large and small numbers
+            if (abs >= 100000000000 || (abs < 0.0001 && abs !== 0)) {
+                var exp = flo.toExponential(precision).split(/e\+?/);
+                return exp[0] + ' x 10<sup>' + exp[1] + '</sup>';
+            }
+            // If NaN then there isn't much formatting that we can do - just
+            // return immediately, escaping any HTML (this was supposed to
+            // be a number after all)
+            if (isNaN(flo)) {
+                return util.escapeHtml(d);
+            }
+            flo = flo.toFixed(precision);
+            var absPart = Math.abs(flo);
+            var intPart = Math.abs(parseInt(flo, 10));
+            var floatPart = precision
+                ? decimal + (absPart - intPart).toFixed(precision).substring(2)
+                : '';
+            // If zero, then can't have a negative prefix
+            if (intPart === 0 && parseFloat(floatPart) === 0) {
+                negative = '';
+            }
+            return (negative +
+                (prefix || '') +
+                intPart.toString().replace(/\B(?=(\d{3})+(?!\d))/g, thousands) +
+                floatPart +
+                (postfix || ''));
+        }
+    };
+}
+register$2('html-num-fmt', {
+    className: 'dt-type-numeric',
+    detect: {
+        allOf: function (d, settings) {
+            var decimal = settings.language.decimal;
+            return util.is.htmlNum(d, decimal, true, true);
+        },
+        oneOf: function (d, settings) {
+            // At least one data point must contain a numeric value
+            var decimal = settings.language.decimal;
+            return util.is.htmlNum(d, decimal, true, false);
+        },
+        priority: 20
+    },
+    order: {
+        pre: function (d, s) {
+            var dp = s.language.decimal;
+            return numericReplace(d, dp, util.regex.reHtml, util.regex.reFormattedNumeric);
+        }
+    },
+    search: filterString(true)
+});
+register$2('html-num', {
+    className: 'dt-type-numeric',
+    detect: {
+        allOf: function (d, settings) {
+            var decimal = settings.language.decimal;
+            return util.is.htmlNum(d, decimal, false, true);
+        },
+        oneOf: function (d, settings) {
+            // At least one data point must contain a numeric value
+            var decimal = settings.language.decimal;
+            return util.is.htmlNum(d, decimal, false, false);
+        },
+        priority: 21
+    },
+    order: {
+        pre: function (d, s) {
+            var dp = s.language.decimal;
+            return numericReplace(d, dp, util.regex.reHtml);
+        }
+    },
+    search: filterString(true)
+});
+register$2('num-fmt', {
+    className: 'dt-type-numeric',
+    detect: {
+        allOf: function (d, settings) {
+            var decimal = settings.language.decimal;
+            return util.is.num(d, decimal, true, true);
+        },
+        oneOf: function (d, settings) {
+            // At least one data point must contain a numeric value
+            var decimal = settings.language.decimal;
+            return util.is.num(d, decimal, true, false);
+        },
+        priority: 22
+    },
+    order: {
+        pre: function (d, s) {
+            var dp = s.language.decimal;
+            return numericReplace(d, dp, util.regex.reFormattedNumeric);
+        }
+    }
+});
+register$2('num', {
+    autoRender: numberRender(),
+    className: 'dt-type-numeric',
+    detect: {
+        allOf: function (d, settings) {
+            var decimal = settings.language.decimal;
+            return util.is.num(d, decimal, false, true);
+        },
+        oneOf: function (d, settings) {
+            // At least one data point must contain a numeric value
+            var decimal = settings.language.decimal;
+            return util.is.num(d, decimal, false, false);
+        },
+        priority: 23
+    },
+    order: {
+        pre: function (d, s) {
+            var dp = s.language.decimal;
+            return numericReplace(d, dp);
+        }
+    }
+});
+
+var __diacriticSort = function (a, b) {
+    a = a !== null && a !== undefined ? a.toString().toLowerCase() : '';
+    b = b !== null && b !== undefined ? b.toString().toLowerCase() : '';
+    // Checked for `navigator.languages` support in `oneOf` so this code can't execute in old
+    // Safari and thus can disable this check
+    // eslint-disable-next-line compat/compat
+    return a.localeCompare(b, navigator.languages[0] || navigator.language, {
+        numeric: true,
+        ignorePunctuation: true
+    });
+};
+var __diacriticHtmlSort = function (a, b) {
+    a = util.stripHtml(a);
+    b = util.stripHtml(b);
+    return __diacriticSort(a, b);
+};
+function textRender() {
+    return {
+        display: util.escapeHtml,
+        filter: util.escapeHtml
+    };
+}
+register$2('string', {
+    detect: {
+        allOf: function () {
+            return 'string';
+        },
+        priority: 1
+    },
+    order: {
+        pre: function (a) {
+            // This is a little complex, but faster than always calling toString,
+            // http://jsperf.com/tostring-v-check
+            return util.is.empty(a) && typeof a !== 'boolean'
+                ? ''
+                : typeof a === 'string'
+                    ? a.toLowerCase()
+                    : !a.toString
+                        ? ''
+                        : a.toString();
+        }
+    },
+    search: filterString(false)
+});
+register$2('string-utf8', {
+    detect: {
+        allOf: function () {
+            return true;
+        },
+        oneOf: function (d) {
+            // At least one data point must contain a non-ASCII character
+            // This line will also check if navigator.languages is supported or not. If not (Safari 10.0-)
+            // this data type won't be supported.
+            // eslint-disable-next-line compat/compat
+            return (!util.is.empty(d) &&
+                navigator.languages &&
+                typeof d === 'string' &&
+                !!d.match(/[^\x00-\x7F]/));
+        },
+        priority: 2
+    },
+    order: {
+        asc: __diacriticSort,
+        desc: function (a, b) {
+            return __diacriticSort(a, b) * -1;
+        }
+    },
+    search: filterString(false)
+});
+register$2('html', {
+    detect: {
+        allOf: function (d) {
+            return (util.is.empty(d) ||
+                (typeof d === 'string' && d.indexOf('<') !== -1));
+        },
+        oneOf: function (d) {
+            // At least one data point must contain a `<`
+            return (!util.is.empty(d) &&
+                typeof d === 'string' &&
+                d.indexOf('<') !== -1);
+        },
+        priority: 5
+    },
+    order: {
+        pre: function (a) {
+            return util.is.empty(a)
+                ? ''
+                : a.replace
+                    ? util.stripHtml(a).trim().toLowerCase()
+                    : a + '';
+        }
+    },
+    search: filterString(true)
+});
+register$2('html-utf8', {
+    detect: {
+        allOf: function (d) {
+            return (util.is.empty(d) ||
+                (typeof d === 'string' && d.indexOf('<') !== -1));
+        },
+        oneOf: function (d) {
+            // At least one data point must contain a `<` and a non-ASCII character
+            // eslint-disable-next-line compat/compat
+            return (navigator.languages &&
+                !util.is.empty(d) &&
+                typeof d === 'string' &&
+                d.indexOf('<') !== -1 &&
+                typeof d === 'string' &&
+                !!d.match(/[^\x00-\x7F]/));
+        },
+        priority: 6
+    },
+    order: {
+        asc: __diacriticHtmlSort,
+        desc: function (a, b) {
+            return __diacriticHtmlSort(a, b) * -1;
+        }
+    },
+    search: filterString(true)
+});
+
 /**
- * Helpers for `columns.render`.
+ * Data rendering methods.
  */
 var helpers = {
-    date: __mlHelper('toLocaleDateString'),
-    datetime: __mlHelper('toLocaleString'),
-    time: __mlHelper('toLocaleTimeString'),
-    number: function (thousands, decimal, precision, prefix, postfix) {
-        if (!__thousands && !__decimal) {
-            detectIntl();
-        }
-        // Auto locale detection
-        if (thousands === null || thousands === undefined) {
-            thousands = __thousands;
-        }
-        if (decimal === null || decimal === undefined) {
-            decimal = __decimal;
-        }
-        return {
-            display: function (d) {
-                if (typeof d !== 'number' && typeof d !== 'string') {
-                    return d;
-                }
-                if (d === '' || d === null) {
-                    return d;
-                }
-                var flo = typeof d === 'number' ? d : parseFloat(d);
-                var negative = flo < 0 ? '-' : '';
-                var abs = Math.abs(flo);
-                // Scientific notation for large and small numbers
-                if (abs >= 100000000000 || (abs < 0.0001 && abs !== 0)) {
-                    var exp = flo.toExponential(precision).split(/e\+?/);
-                    return exp[0] + ' x 10<sup>' + exp[1] + '</sup>';
-                }
-                // If NaN then there isn't much formatting that we can do - just
-                // return immediately, escaping any HTML (this was supposed to
-                // be a number after all)
-                if (isNaN(flo)) {
-                    return util.escapeHtml(d);
-                }
-                flo = flo.toFixed(precision);
-                var absPart = Math.abs(flo);
-                var intPart = Math.abs(parseInt(flo, 10));
-                var floatPart = precision
-                    ? decimal +
-                        (absPart - intPart).toFixed(precision).substring(2)
-                    : '';
-                // If zero, then can't have a negative prefix
-                if (intPart === 0 && parseFloat(floatPart) === 0) {
-                    negative = '';
-                }
-                return (negative +
-                    (prefix || '') +
-                    intPart
-                        .toString()
-                        .replace(/\B(?=(\d{3})+(?!\d))/g, thousands) +
-                    floatPart +
-                    (postfix || ''));
-            }
-        };
-    },
-    text: function () {
-        return {
-            display: util.escapeHtml,
-            filter: util.escapeHtml
-        };
-    }
+    boolean: booleanRender,
+    date: dateRender,
+    datetime: dateTimeRender,
+    time: timeRender,
+    number: numberRender,
+    text: textRender
 };
 
 /**
@@ -8138,7 +8231,7 @@ function getColumns(settings, param) {
  * @returns Type name or false
  */
 function _typeResult(typeDetect, res) {
-    return res === true ? typeDetect._name : res;
+    return res === true ? typeDetect.name : res;
 }
 /**
  * Calculate the 'type' of a column
@@ -8173,7 +8266,8 @@ function columnTypes(settings, originalTypes = '') {
                 let allOf;
                 let init;
                 let one = false;
-                // There can be either one, or three type detection functions
+                // Won't be a function if set using the API, but legacy options
+                // might not. To be removed in v4.
                 if (typeof typeDetect === 'function') {
                     allOf = typeDetect;
                 }
@@ -8241,12 +8335,17 @@ function columnTypes(settings, originalTypes = '') {
             _columnAutoClass(settings.header, i, autoClass);
             _columnAutoClass(settings.footer, i, autoClass);
         }
-        var renderer = ext.type.render[col.type];
+        var typeRenderer = ext.type.render[col.type];
+        var autoRenderer = ext.type.autoRender[col.type];
         // This can only happen once! There is no way to remove
         // a renderer. After the first time the renderer has
         // already been set so createTr will run the renderer itself.
-        if (renderer && !col.renderer) {
-            col.renderer = util.get(renderer);
+        if (typeRenderer && !col.renderer) {
+            col.renderer = util.get(typeRenderer);
+            _columnAutoRender(settings, i);
+        }
+        else if (settings.autoRender && autoRenderer && !col.render) {
+            col.renderer = util.get(autoRenderer);
             _columnAutoRender(settings, i);
         }
     }
@@ -11683,7 +11782,7 @@ function _divProp(el, prop, val) {
         el[prop] = val;
     }
 }
-register$2('div', function (settings, opts) {
+register$1('div', function (settings, opts) {
     var n = Dom.c('div').get(0);
     if (opts) {
         _divProp(n, 'className', opts.className);
@@ -11694,7 +11793,7 @@ register$2('div', function (settings, opts) {
     return n;
 });
 
-register$2('info', function (settings, optsIn) {
+register$1('info', function (settings, optsIn) {
     // For compatibility with the legacy `info` top level option
     if (!settings.features.info) {
         return null;
@@ -11750,7 +11849,7 @@ function updateInfo(settings, opts, node) {
 // opts
 // - type - button configuration
 // - buttons - number of buttons to show - must be odd
-register$2('paging', function (settings, optsIn) {
+register$1('paging', function (settings, optsIn) {
     // Don't show the paging input if the table doesn't have paging enabled
     if (!settings.features.paging) {
         return null;
@@ -11918,7 +12017,7 @@ var __lengthCounter = 0;
 // opts
 // - menu
 // - text
-register$2('pageLength', function (settings, optsIn) {
+register$1('pageLength', function (settings, optsIn) {
     var features = settings.features;
     // For compatibility with the legacy `pageLength` top level option
     if (!features.paging || !features.lengthChange) {
@@ -12061,7 +12160,7 @@ function findInsertBeforePoint(select, insertValue) {
 }
 
 let __searchCounter = 0;
-register$2('search', function (settings, optsIn) {
+register$1('search', function (settings, optsIn) {
     // Don't show the input if filtering isn't available on the table
     if (!settings.features.searching) {
         return null;
@@ -12180,6 +12279,7 @@ const defaults$1 = {
     ajax: null,
     ajaxDataGet: false,
     api: null,
+    autoRender: false,
     browser: {
         barWidth: 0,
         scrollbarLeft: false
@@ -12346,6 +12446,7 @@ var models = {
  */
 const defaults = {
     ajax: null,
+    autoRender: false,
     autoWidth: true,
     caption: '',
     classes: {},
@@ -12630,6 +12731,7 @@ const DataTable = function (selector, options) {
         ]);
         map(settings, config, [
             'ajax',
+            'autoRender',
             'formatNumber',
             'serverMethod',
             'order',
@@ -12889,7 +12991,7 @@ const DataTable = function (selector, options) {
     // doesn't like the return with a different object.
     return this.api();
 };
-DataTable.type = register$1;
+DataTable.type = register$2;
 DataTable.types = types;
 DataTable.render = helpers;
 DataTable.ext = ext;
@@ -12920,7 +13022,7 @@ DataTable.settings = ext.settings;
 DataTable.models = models;
 DataTable.defaults = defaults;
 DataTable.feature = {
-    register: register$2
+    register: register$1
 };
 // Register the libraries
 util.external(DataTable);

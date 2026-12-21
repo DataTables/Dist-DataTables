@@ -1498,6 +1498,10 @@ interface Defaults {
      */
     ajax: null | string | DtAjaxOptions | AjaxFunction$1;
     /**
+     * Enable automatic rendering for detected data types
+     */
+    autoRender: boolean;
+    /**
      * Feature control DataTables' smart column width handling.
      */
     autoWidth: boolean;
@@ -2156,6 +2160,8 @@ interface Context {
     /** Note if draw should be blocked while getting data */
     ajaxDataGet: boolean;
     api: any;
+    /** Set if data types should be auto rendered or not */
+    autoRender: boolean;
     /** Browser support parameters */
     browser: {
         /** Browser scrollbar width */
@@ -2407,6 +2413,99 @@ interface BrowserInfo {
     scrollbarLeft: boolean;
 }
 
+/**
+ * DataTables has a number of built in data types that it can automatically
+ * detect and work with. This file defines the public (and internal) interface
+ * used to define those data types.
+ *
+ * The data type detection runs in sequence in a priority order. The built in
+ * data types, and their priorities are (higher number == higher priority):
+ *
+ * string				1
+ * string-utf8			2
+ * html					5
+ * html-utf8			6
+ * date					10
+ * html-num-fmt			20
+ * html-num				21
+ * num-fmt				22
+ * num					23
+ * dates...				30
+ * datetime calls... 	31
+ * boolean				40
+ */
+type DataTypeDetectFn = (data: any, context: Context) => boolean | string | null;
+type DataTypeDetectInitFn = (context: Context, col: Settings, index: number) => boolean | string | null;
+type DataTypeDetectStore = {
+    oneOf?: DataTypeDetectFn;
+    allOf: DataTypeDetectFn;
+    init?: DataTypeDetectInitFn;
+    priority?: number;
+    name?: string;
+};
+type DataTypeDetect = DataTypeDetectFn | DataTypeDetectStore;
+type DataTypeSortFn = (dataA: any, dataB: any) => number;
+type DataTypeSortPreFn = (data: any, settings: Context) => any;
+type DataTypeOrder = {
+    asc?: DataTypeSortFn;
+    desc?: DataTypeSortFn;
+    pre?: DataTypeSortPreFn;
+};
+type DataTypeSearchFn = (input: any) => any;
+interface DataType {
+    autoRender: ColumnRender | null;
+    className: string;
+    detect: DataTypeDetect;
+    order: DataTypeOrder;
+    render: ColumnRender;
+    search: DataTypeSearchFn;
+}
+interface TypeStore {
+    /** Auto render functions */
+    autoRender: Record<string, any>;
+    /** Automatic column class assignment */
+    className: Record<string, string>;
+    /** Type detection functions. */
+    detect: DataTypeDetectStore[];
+    /** Automatic renderer assignment */
+    render: Record<string, any>;
+    /** Type based search formatting. */
+    search: Record<string, DataTypeSearchFn>;
+    /** Type based ordering. */
+    order: Record<string, DataTypeSortFn | DataTypeSortPreFn | undefined>;
+}
+declare const store: TypeStore;
+declare function register$1(name: string): DataType;
+declare function register$1(name: string, prop: 'autoRender', render: any): void;
+declare function register$1(name: string, prop: 'className', className: string): void;
+declare function register$1(name: string, prop: 'detect', detect: DataTypeDetect): void;
+declare function register$1(name: string, prop: 'order', order: DataTypeOrder): void;
+declare function register$1(name: string, prop: 'render', render: any): void;
+declare function register$1(name: string, prop: 'search', search: DataTypeSearchFn): void;
+declare function register$1(name: string, type: Partial<DataType>): void;
+
+type BooleanRenderer = ColumnRenderFunction;
+
+type DateTimeRenderer = (d: any, type?: string) => ColumnRenderFunction;
+/**
+ * Register a date / time format for DataTables to use.
+ *
+ * @param format The date / time format to detect data in. Please refer to the
+ *   Moment.js or Luxon document for the full list of tokens, depending on which
+ *   of the two libraries you are using.
+ * @param locale The locale to pass to Moment.js / Luxon.
+ */
+declare function datetime(format: string, locale?: string): void;
+
+type NumberRenderer = {
+    display: (d: unknown) => unknown;
+};
+
+type TextRenderer = {
+    display: (d: any) => string;
+    filter: (d: any) => string;
+};
+
 declare const features: any;
 declare const legacy: any[];
 
@@ -2419,7 +2518,7 @@ type RegisterCallback<T> = (settings: Context, options: T) => HTMLElement | Dom 
  * the feature being added.
  * @param legacyChar
  */
-declare function register$1<T>(name: string, cb: RegisterCallback<T>, legacyChar?: string): void;
+declare function register<T>(name: string, cb: RegisterCallback<T>, legacyChar?: string): void;
 
 /**
  * Compute what number buttons to show in the paging control
@@ -2480,49 +2579,6 @@ interface IRenderers {
     pagingContainer: IRendererCollection<IRendererPagingContainer>;
 }
 declare function displayRowCells(items: ILayoutRow, fn: (position: 'start' | 'end' | 'full', cell: ILayoutCell) => void): void;
-
-type DataTypeDetectFn = (data: any, context: Context) => boolean | string | null;
-type DataTypeDetectInitFn = (context: Context, col: Settings, index: number) => boolean | string | null;
-type DataTypeDetect = DataTypeDetectFn | {
-    oneOf?: DataTypeDetectFn;
-    allOf: DataTypeDetectFn;
-    init?: DataTypeDetectInitFn;
-};
-type DataTypeSortFn = (dataA: any, dataB: any) => number;
-type DataTypeSortPreFn = (data: any, settings: Context) => any;
-type DataTypeOrder = {
-    asc?: DataTypeSortFn;
-    desc?: DataTypeSortFn;
-    pre?: DataTypeSortPreFn;
-};
-type DataTypeSearchFn = (input: any) => any;
-interface DataType {
-    className: string;
-    detect: DataTypeDetect;
-    order: DataTypeOrder;
-    render: GetFunction;
-    search: DataTypeSearchFn;
-}
-interface TypeStore {
-    /** Automatic column class assignment */
-    className: Record<string, string>;
-    /** Type detection functions. */
-    detect: DataTypeDetect[];
-    /** Automatic renderer assignment */
-    render: Record<string, any>;
-    /** Type based search formatting. */
-    search: Record<string, DataTypeSearchFn>;
-    /** Type based ordering. */
-    order: Record<string, DataTypeSortFn | DataTypeSortPreFn | undefined>;
-}
-declare const store: TypeStore;
-declare function register(name: string): DataType;
-declare function register(name: string, prop: 'className', className: string): void;
-declare function register(name: string, prop: 'detect', detect: DataTypeDetect): void;
-declare function register(name: string, prop: 'order', order: DataTypeOrder): void;
-declare function register(name: string, prop: 'render', render: any): void;
-declare function register(name: string, prop: 'search', search: DataTypeSearchFn): void;
-declare function register(name: string, type: Partial<DataType>): void;
 
 interface ExtOrder {
     [name: string]: ((settings: Context, colIdx: number, visIdx: number) => unknown[]) | undefined;
@@ -2650,24 +2706,6 @@ interface Ext {
  * reasons
  */
 declare const ext: Ext;
-
-type DateTimeRenderer = (d: any, type: string) => any;
-type NumberRenderer = {
-    display: (d: unknown) => unknown;
-};
-type TextRenderer = {
-    display: (d: any) => string;
-    filter: (d: any) => string;
-};
-/**
- * Register a date / time format for DataTables to use.
- *
- * @param format The date / time format to detect data in. Please refer to the
- *   Moment.js or Luxon document for the full list of tokens, depending on which
- *   of the two libraries you are using.
- * @param locale The locale to pass to Moment.js / Luxon.
- */
-declare function datetime(format: string, locale?: string): void;
 
 declare const _default$1: {
     Column: typeof Settings;
@@ -5098,7 +5136,7 @@ interface DataTablesStatic {
          * @param cb A function that will create the elements and event
          * listeners for the feature being added.
          */
-        register: typeof register$1;
+        register: typeof register;
     };
     /**
      * Check if a table node is a DataTable already or not.
@@ -5189,7 +5227,7 @@ interface DataTablesStatic {
      *
      * @param name Data type name to get the definition of
      */
-    type: typeof register;
+    type: typeof register$1;
     /**
      * Get the names of the registered data types DataTables can work with.
      */
@@ -5256,6 +5294,10 @@ interface ApiStatic {
 interface DataTablesStaticExtButtons {
 }
 interface DataTablesStaticRender {
+    /**
+     * Display a boolean value
+     */
+    boolean(): BooleanRenderer;
     /**
      * Format an ISO8061 date in auto locale detected format
      */
