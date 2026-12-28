@@ -122,14 +122,28 @@ let _stripHtml = function (input, replacement = '') {
  * @returns Escaped value
  */
 let _escapeHtml = function (val) {
-    let d = Array.isArray(val) ? val.join(',') : val;
-    return typeof d === 'string'
-        ? d
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-        : d;
+    if (val === null ||
+        val === undefined ||
+        typeof val === 'number' ||
+        typeof val === 'boolean' ||
+        typeof val === 'bigint') {
+        return val;
+    }
+    let d;
+    try {
+        d = Array.isArray(val) ? val.join(',') : String(val);
+    }
+    catch (_a) {
+        // Handle objects with null prototypes (e.g. Object.create(null))
+        // or custom toString/Symbol.toPrimitive methods
+        return '';
+    }
+    return d
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 };
 /**
  * Escape regular expression characters in a string
@@ -146,10 +160,7 @@ function escapeHtml(mixed) {
         _escapeHtml = mixed;
         return;
     }
-    else if (type === 'string' || Array.isArray(mixed)) {
-        return _escapeHtml(mixed);
-    }
-    return mixed;
+    return _escapeHtml(mixed);
 }
 function normalize(mixed, both) {
     var type = typeof mixed;
@@ -7167,7 +7178,13 @@ function __mld(dtLib, momentFn, luxonFn, dateFn, arg1) {
     else if (__luxon) {
         return dtLib[luxonFn](arg1);
     }
-    return dateFn ? dtLib[dateFn](arg1) : dtLib;
+    try {
+        return dateFn ? dtLib[dateFn](arg1) : dtLib;
+    }
+    catch (e) {
+        // noop
+    }
+    return '';
 }
 var __mlWarning = false;
 var __luxon;
@@ -7289,7 +7306,7 @@ function __mlHelper(localeString) {
                 type !== 'sort' &&
                 type !== 'type' &&
                 !(d instanceof Date)) {
-                return d;
+                return util.escapeHtml(d);
             }
             // Determine if there is a timezone. If there is, we want to reuse
             // it for the output, so the timezone doesn't change between the
@@ -7302,7 +7319,7 @@ function __mlHelper(localeString) {
             // Get a Date object (Luxon, moment or Date)
             var dt = __mldObj(d, from, locale);
             if (dt === null) {
-                return d;
+                return util.escapeHtml(d);
             }
             if (type === 'sort') {
                 return dt;
@@ -7442,9 +7459,9 @@ function numberRender(thousands, decimal, precision, prefix, postfix) {
     return {
         display: function (d) {
             if (typeof d !== 'number' && typeof d !== 'string') {
-                return d;
+                return util.escapeHtml(d);
             }
-            if (d === '' || d === null) {
+            if (d === '' || d === null || d === Infinity) {
                 return d;
             }
             var flo = typeof d === 'number' ? d : parseFloat(d);
