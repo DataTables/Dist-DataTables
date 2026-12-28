@@ -3871,6 +3871,7 @@ function renderer(ctx, type) {
     return host._;
 }
 
+let _sizingTemplate = null;
 /**
  * Recalculate the column widths, if needed (by a column having been
  * invalidated)
@@ -4132,19 +4133,14 @@ function getWideStrings(settings, colIdx) {
             var cellString = data && typeof data === 'object' && data.nodeType
                 ? data.innerHTML
                 : data + '';
-            // Remove id / name attributes from elements so they
-            // don't interfere with existing elements
-            cellString = cellString
-                .replace(/id=".*?"/g, '')
-                .replace(/name=".*?"/g, '');
-            // Don't want script, dialog or template tags in the width
-            // calculations as they are hidden content
-            cellString = cellString
+            // Strip hidden tags only for length estimation — don't mutate
+            // cellString with regexes
+            var forLength = cellString
                 .replace(/<script[\s\S]*?<\/script(?:\s[^>]*)?>/gi, ' ')
                 .replace(/<dialog[\s\S]*?<\/dialog(?:\s[^>]*)?>/gi, ' ')
                 .replace(/<template[\s\S]*?<\/template(?:\s[^>]*)?>/gi, ' ');
             var noHtml = util.string
-                .stripHtml(cellString, ' ')
+                .stripHtml(forLength, ' ')
                 .replace(/&nbsp;/g, ' ');
             collection.push({
                 str: cellString,
@@ -4158,8 +4154,9 @@ function getWideStrings(settings, colIdx) {
             return b.len - a.len;
         })
             .splice(3);
+        // Only the top 3 candidates go through DOM-based sanitisation
         column.wideStrings = collection.map(function (item) {
-            return item.str;
+            return sanitizeForSizing(item.str);
         });
         // Longest unbroken string
         const parts = allStrings.join(' ').split(' ');
@@ -4167,16 +4164,64 @@ function getWideStrings(settings, colIdx) {
             return b.length - a.length;
         });
         if (parts.length) {
-            column.wideStrings.push(parts[0]);
+            column.wideStrings.push(util.escapeHtml(parts[0]));
         }
         if (parts.length > 1) {
-            column.wideStrings.push(parts[1]);
+            column.wideStrings.push(util.escapeHtml(parts[1]));
         }
         if (parts.length > 2) {
-            column.wideStrings.push(parts[3]);
+            column.wideStrings.push(util.escapeHtml(parts[2]));
         }
     }
     return column.wideStrings;
+}
+/**
+ * Clean up an HTML string for column sizing
+ *
+ * @param html The string to clean up
+ * @returns Cleaned string
+ */
+function sanitizeForSizing(data) {
+    // DOM-sourced cell: clone and strip BEFORE reading innerHTML to prevent
+    // XSS on read
+    if (data && typeof data === 'object' && data.nodeType) {
+        const clone = data.cloneNode(true);
+        stripSizingNodes(clone);
+        return clone.innerHTML;
+    }
+    const html = data + '';
+    // Fast path: plain text without tags needs no DOM parsing
+    if (html.indexOf('<') === -1) {
+        return html;
+    }
+    if (!_sizingTemplate) {
+        _sizingTemplate = document.createElement('template');
+    }
+    _sizingTemplate.innerHTML = html;
+    stripSizingNodes(_sizingTemplate.content);
+    const result = _sizingTemplate.innerHTML;
+    // Release references to detached nodes
+    _sizingTemplate.innerHTML = '';
+    return result;
+}
+/**
+ * Remove non-rendering elements from an node, in preparation for the column
+ * width calculation table.
+ *
+ * @param root Node from which the elements should be removed
+ */
+function stripSizingNodes(root) {
+    // Remove hidden elements and XSS-prone containers (e.g. <svg><style>,
+    // <noscript>)
+    const hidden = root.querySelectorAll('script, dialog, template, noscript, style');
+    for (let i = 0; i < hidden.length; i++) {
+        hidden[i].remove();
+    }
+    const identified = root.querySelectorAll('[id], [name]');
+    for (let i = 0; i < identified.length; i++) {
+        identified[i].removeAttribute('id');
+        identified[i].removeAttribute('name');
+    }
 }
 /**
  * Append a CSS unit (only if required) to a string
