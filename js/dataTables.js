@@ -151,13 +151,6 @@ let _stripHtml = function (input, replacement = '') {
  * @returns Escaped value
  */
 let _escapeHtml = function (val) {
-    if (val === null ||
-        val === undefined ||
-        typeof val === 'number' ||
-        typeof val === 'boolean' ||
-        typeof val === 'bigint') {
-        return val;
-    }
     let d;
     try {
         d = Array.isArray(val) ? val.join(',') : String(val);
@@ -188,6 +181,13 @@ function escapeHtml(mixed) {
     if (type === 'function') {
         _escapeHtml = mixed;
         return;
+    }
+    if (mixed === null ||
+        mixed === undefined ||
+        typeof mixed === 'number' ||
+        typeof mixed === 'boolean' ||
+        typeof mixed === 'bigint') {
+        return mixed;
     }
     return _escapeHtml(mixed);
 }
