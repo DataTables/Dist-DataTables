@@ -2500,6 +2500,40 @@ declare function datetime(format: string, locale?: string): void;
 type NumberRenderer = {
     display: (d: unknown) => unknown;
 };
+interface NumberRendererOptions {
+    /**
+     * Display negative numbers with parentheses (i.e. accountancy style)
+     */
+    brackets?: boolean;
+    /**
+     * Decimal character. When `null` the auto-locale character will be used.
+     */
+    decimal?: string | null;
+    /**
+     * Allow scientific notation to be used for large and small numbers. If
+     * `false` exp will not be used, if `true` it will always be used. If an
+     * array, the first number is when the exp will be used, while the second is
+     * the highest before exp is used.
+     */
+    exp?: boolean | [number, number];
+    /**
+     * Precision of the number. Can be used for rounding.
+     */
+    precision?: number;
+    /**
+     * String to show before the number. This is often a currency character, but
+     * it can be any string.
+     */
+    prefix?: string;
+    /**
+     * String to show after the number.
+     */
+    postfix?: string;
+    /**
+     * Thousands separator. When `null` the auto-locale character will be used.
+     */
+    thousands?: string | null;
+}
 
 type TextRenderer = {
     display: (d: any) => string;
@@ -5444,4 +5478,4 @@ interface DataTable extends DataTablesStatic {}
 declare const DataTable: typeof DataTable$1;
 
 export { Api, Settings as ColumnContext, DataTable, Dom, DataTable as default, _default as util };
-export type { AjaxCallback, AjaxData, AjaxDataColumn, AjaxDataColumnSearch, AjaxDataOrder, AjaxDataSearch, AjaxFunction$1 as AjaxFunction, AjaxMethods, AjaxOptions, AjaxResponse, ApiAjax, ApiCaption, ApiCell, ApiCellMethods, ApiCells, ApiCellsMethods, ApiColumn, ApiColumnMethods, ApiColumnSearch, ApiColumns, ApiColumnsMethods, ApiColumnsSearch, ApiConstructor, ApiOrder, ApiPage, ApiPageInfo, ApiRow, ApiRowChildMethods, ApiRowMethods, ApiRows, ApiRowsMethods, ApiScopeable, ApiSearch, ApiSelector, ApiState, ApiStatic, ApiStaticRegisterFn, ApiTableFooterMethods, ApiTableHeaderMethods, ApiTableMethods, ApiTablesMethods, CellIdx, CellIdxWithVisible, CellMeta, CellSelector, ColumnData, ColumnDataFunction, ColumnDataObject, Defaults$1 as ColumnDefaults, ColumnIdx, Options$1 as ColumnOptions, ColumnRender, ColumnRenderFunction, ColumnRenderObject, ColumnSelector, Options$1 as ColumnsConfig, Options as Config, OptionsLanguage as ConfigLanguage, Context, DataTableEvent, DataTablesStatic, DataTablesStaticExtButtons, DataTablesStaticRender, DataType, DataTypeDetect, Defaults, DomSelector, Ext, ExtButtons, ExtTypeSettings, Feature, HeaderStructure, IColumnControlContent, InstSelector, Language, Options, OptionsLanguage, Order, OrderArray, OrderColumn, OrderCombined, RowChildMethods, Row as RowContext, RowIdx, RowSelector, SelectorModifier, Context as Settings, State, StateLoad, TableSelector };
+export type { AjaxCallback, AjaxData, AjaxDataColumn, AjaxDataColumnSearch, AjaxDataOrder, AjaxDataSearch, AjaxFunction$1 as AjaxFunction, AjaxMethods, AjaxOptions, AjaxResponse, ApiAjax, ApiCaption, ApiCell, ApiCellMethods, ApiCells, ApiCellsMethods, ApiColumn, ApiColumnMethods, ApiColumnSearch, ApiColumns, ApiColumnsMethods, ApiColumnsSearch, ApiConstructor, ApiOrder, ApiPage, ApiPageInfo, ApiRow, ApiRowChildMethods, ApiRowMethods, ApiRows, ApiRowsMethods, ApiScopeable, ApiSearch, ApiSelector, ApiState, ApiStatic, ApiStaticRegisterFn, ApiTableFooterMethods, ApiTableHeaderMethods, ApiTableMethods, ApiTablesMethods, CellIdx, CellIdxWithVisible, CellMeta, CellSelector, ColumnData, ColumnDataFunction, ColumnDataObject, Defaults$1 as ColumnDefaults, ColumnIdx, Options$1 as ColumnOptions, ColumnRender, ColumnRenderFunction, ColumnRenderObject, ColumnSelector, Options$1 as ColumnsConfig, Options as Config, OptionsLanguage as ConfigLanguage, Context, DataTableEvent, DataTablesStatic, DataTablesStaticExtButtons, DataTablesStaticRender, DataType, DataTypeDetect, Defaults, DomSelector, Ext, ExtButtons, ExtTypeSettings, Feature, HeaderStructure, IColumnControlContent, InstSelector, Language, NumberRendererOptions, Options, OptionsLanguage, Order, OrderArray, OrderColumn, OrderCombined, RowChildMethods, Row as RowContext, RowIdx, RowSelector, SelectorModifier, Context as Settings, State, StateLoad, TableSelector };

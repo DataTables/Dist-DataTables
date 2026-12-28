@@ -7523,12 +7523,43 @@ function numberRender(thousands, decimal, precision, prefix, postfix) {
     if (!__thousands && !__decimal) {
         detectIntl();
     }
-    // Auto locale detection
-    if (thousands === null || thousands === undefined) {
-        thousands = __thousands;
+    let opts = {
+        brackets: false,
+        decimal: null,
+        exp: [0.0001, 100000000000],
+        precision: undefined,
+        prefix: '',
+        postfix: '',
+        thousands: null
+    };
+    if (util.is.plainObject(thousands)) {
+        // New style object based options
+        util.object.assign(opts, thousands);
     }
-    if (decimal === null || decimal === undefined) {
-        decimal = __decimal;
+    else {
+        // Old style arguments, mapped to the new object
+        if (thousands !== undefined) {
+            opts.thousands = thousands;
+        }
+        if (decimal !== undefined) {
+            opts.decimal = decimal;
+        }
+        if (precision !== undefined) {
+            opts.precision = precision;
+        }
+        if (prefix !== undefined) {
+            opts.prefix = prefix;
+        }
+        if (postfix !== undefined) {
+            opts.postfix = postfix;
+        }
+    }
+    // Auto locale detection
+    if (opts.thousands === null || opts.thousands === undefined) {
+        opts.thousands = __thousands;
+    }
+    if (opts.decimal === null || opts.decimal === undefined) {
+        opts.decimal = __decimal;
     }
     return {
         display: function (d) {
@@ -7538,35 +7569,46 @@ function numberRender(thousands, decimal, precision, prefix, postfix) {
             if (d === '' || d === null || d === Infinity) {
                 return d;
             }
-            var flo = typeof d === 'number' ? d : parseFloat(d);
-            var negative = flo < 0 ? '-' : '';
-            var abs = Math.abs(flo);
-            // Scientific notation for large and small numbers
-            if (abs >= 100000000000 || (abs < 0.0001 && abs !== 0)) {
-                var exp = flo.toExponential(precision).split(/e\+?/);
-                return exp[0] + ' x 10<sup>' + exp[1] + '</sup>';
-            }
+            let flo = typeof d === 'number' ? d : parseFloat(d);
+            let negative = flo < 0;
+            let abs = Math.abs(flo);
+            let display = '';
             // If NaN then there isn't much formatting that we can do - just
             // return immediately, escaping any HTML (this was supposed to
             // be a number after all)
             if (isNaN(flo)) {
                 return util.escapeHtml(d);
             }
-            flo = flo.toFixed(precision);
-            var absPart = Math.abs(flo);
-            var intPart = Math.abs(parseInt(flo, 10));
-            var floatPart = precision
-                ? decimal + (absPart - intPart).toFixed(precision).substring(2)
-                : '';
-            // If zero, then can't have a negative prefix
-            if (intPart === 0 && parseFloat(floatPart) === 0) {
-                negative = '';
+            // Scientific notation for large and small numbers
+            if (opts.exp === true ||
+                (util.is.arrayLike(opts.exp) &&
+                    (abs >= opts.exp[1] || (abs < opts.exp[0] && abs !== 0)))) {
+                let exp = abs.toExponential(opts.precision).split(/e\+?/);
+                display = exp[0] + ' x 10<sup>' + exp[1] + '</sup>';
             }
-            return (negative +
-                (prefix || '') +
-                intPart.toString().replace(/\B(?=(\d{3})+(?!\d))/g, thousands) +
-                floatPart +
-                (postfix || ''));
+            else {
+                flo = flo.toFixed(opts.precision);
+                let absPart = Math.abs(flo);
+                let intPart = Math.abs(parseInt(flo, 10));
+                let floatPart = opts.precision
+                    ? opts.decimal +
+                        (absPart - intPart).toFixed(opts.precision).substring(2)
+                    : '';
+                // If zero, then can't have a negative prefix
+                if (intPart === 0 && parseFloat(floatPart) === 0) {
+                    negative = false;
+                }
+                display =
+                    intPart
+                        .toString()
+                        .replace(/\B(?=(\d{3})+(?!\d))/g, opts.thousands) +
+                        floatPart;
+            }
+            display = (opts.prefix || '') + display + (opts.postfix || '');
+            if (negative) {
+                return opts.brackets ? '(' + display + ')' : '-' + display;
+            }
+            return display;
         }
     };
 }
